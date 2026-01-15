@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Progress Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      width: 350px;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    }
+    h2 { text-align: center; }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 8px;
+      background: #4f46e5;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; margin-bottom: 6px; }
+    li input { margin-right: 8px; }
+    .progress { text-align: center; font-weight: bold; margin: 10px 0; }
+    canvas { margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Daily Progress</h2>
+    <input id="taskInput" type="text" placeholder="Add today's task" />
+    <button onclick="addTask()">Add Task</button>
+    <ul id="taskList"></ul>
+    <div class="progress" id="progressText">0% Completed</div>
+    <div class="progress" id="streakText">🔥 Streak: 0 days</div>
+    <canvas id="progressChart"></canvas>
+  </div>
+
+<script>
+  const today = new Date().toLocaleDateString();
+  let data = JSON.parse(localStorage.getItem('progressData')) || {};
+
+  if (!data[today]) data[today] = { tasks: [] };
+
+  function save() {
+    localStorage.setItem('progressData', JSON.stringify(data));
+  }
+
+  function addTask() {
+    const input = document.getElementById('taskInput');
+    if (!input.value) return;
+
+    data[today].tasks.push({ text: input.value, done: false });
+    input.value = '';
+    save();
+    renderTasks();
+  }
+
+  function toggleTask(index) {
+    data[today].tasks[index].done = !data[today].tasks[index].done;
+    save();
+    renderTasks();
+  }
+
+  function renderTasks() {
+    const list = document.getElementById('taskList');
+    list.innerHTML = '';
+
+    data[today].tasks.forEach((task, i) => {
+      const li = document.createElement('li');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = task.done;
+      cb.onchange = () => toggleTask(i);
+      li.appendChild(cb);
+      li.appendChild(document.createTextNode(task.text));
+      list.appendChild(li);
+    });
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const total = data[today].tasks.length;
+    const done = data[today].tasks.filter(t => t.done).length;
+    const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+    document.getElementById('progressText').innerText = percent + '% Completed';
+    updateStreak();
+    updateChart();
+  }
+
+  function updateStreak() {
+    let streak = 0;
+    let date = new Date();
+
+    while (true) {
+      const d = date.toLocaleDateString();
+      if (data[d] && data[d].tasks.length && data[d].tasks.every(t => t.done)) {
+        streak++;
+        date.setDate(date.getDate() - 1);
+      } else break;
+    }
+    document.getElementById('streakText').innerText = '🔥 Streak: ' + streak + ' days';
+  }
+
+  let chart;
+  function updateChart() {
+    const labels = Object.keys(data).slice(-7);
+    const values = labels.map(d => {
+      const t = data[d].tasks;
+      if (!t.length) return 0;
+      return Math.round((t.filter(x => x.done).length / t.length) * 100);
+    });
+
+    if (chart) chart.destroy();
+    chart = new Chart(document.getElementById('progressChart'), {
+      type: 'line',
+      data: { labels, datasets: [{ data: values }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }
+    });
+  }
+
+  renderTasks();
+</script>
+</body>
+</html>
